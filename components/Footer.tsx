@@ -1,4 +1,5 @@
-import { SOCIALS } from "./socials";
+import Image from "next/image";
+import { COMPANY_LOGOS, SOCIALS } from "./socials";
 
 export default function Footer({ showSocial = false }: { showSocial?: boolean }) {
   return (
@@ -19,6 +20,28 @@ export default function Footer({ showSocial = false }: { showSocial?: boolean })
           ))}
         </div>
       )}
+      {/* Company logos: same height on both, centred, with the copyright line below */}
+      <div className="flex items-center justify-center gap-6 pt-2 pb-3.5 sm:gap-8">
+        {COMPANY_LOGOS.map(({ label, href, src, width, height }) => (
+          <a
+            key={label}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center opacity-80 transition-opacity hover:opacity-100"
+          >
+            <Image
+              src={src}
+              alt={label}
+              width={width}
+              height={height}
+              // Static PNGs, served as is (same as the game logo)
+              unoptimized
+              className="h-5 w-auto max-w-none sm:h-6"
+            />
+          </a>
+        ))}
+      </div>
       <p className="tracking-wider text-gothic-ivory/80">
         <span className="inline-block">©2026 Fahrenheit 213 Inc.</span>{" "}
         <span className="inline-block">All rights reserved. / LUNAR PULSE PROJECT</span>
