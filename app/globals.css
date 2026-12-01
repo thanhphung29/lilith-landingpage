@@ -229,3 +229,37 @@ input:autofill:active {
   border-radius: 3px;
 }
 .dropdown-scroll::-webkit-scrollbar-thumb:hover { background: var(--color-gothic-gold); }
+
+/* Date picker popup (components/DatePicker.tsx): react-day-picker themed to the site */
+.gothic-calendar {
+  color: var(--color-gothic-body);
+  color-scheme: dark;
+}
+/* react-day-picker sets these variables on .rdp-root itself (blue by default), so they must be
+   overridden on that element, not on the wrapper */
+.gothic-calendar .rdp-root {
+  --rdp-accent-color: var(--color-gothic-gold);
+  --rdp-accent-background-color: rgba(217, 180, 92, 0.18);
+  --rdp-day-height: 40px;
+  --rdp-day-width: 40px;
+  --rdp-today-color: var(--color-gothic-gold);
+}
+.gothic-calendar .rdp-selected .rdp-day_button {
+  color: var(--color-gothic-deep);
+  background: var(--color-gothic-gold);
+  border-color: var(--color-gothic-gold);
+}
+/* Month/year heading: the library's `large` (18px) minus 2px */
+.gothic-calendar .rdp-month_caption {
+  font-size: calc(1.125rem - 2px);
+}
+.gothic-calendar .rdp-dropdown {
+  background: #05070d;
+  color: var(--color-gothic-body);
+}
+@media (max-width: 400px) {
+  .gothic-calendar .rdp-root {
+    --rdp-day-height: 36px;
+    --rdp-day-width: 36px;
+  }
+}

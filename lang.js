@@ -12,8 +12,14 @@ const TOKEN_PATH = 'token.json';
 const REDIRECT_URI = 'http://localhost';
 
 const SPREADSHEET_ID = '13rUl1b_DXEL1qioHRqiCxyIfnFn-RenHZuw_zyCYTUg';
-const RANGE = 'Landingpage-localization!A1:Z';
-const NAMESPACE = 'Landing';
+// One tab per namespace in messages/<locale>.json. Every tab has the same layout:
+// row 1 language names, row 2 short codes (ignored), row 3+ key | translations...
+// `localeNames`: the tab also holds the language_name row (see below). The Feedback tab (the
+// post-event survey) is optional: if it cannot be read, the Landing messages are still written.
+const TABS = [
+  { range: 'Landingpage-localization!A1:Z', namespace: 'Landing', localeNames: true, required: true },
+  { range: 'Feedback-localization!A1:Z', namespace: 'Feedback', localeNames: false, required: false },
+];
 const MESSAGES_DIR = 'messages';
 // Row with this key holds each language's own name (autonym). It is not UI copy, so it is
 // written to LOCALE_NAMES_FILE (used by the language select) instead of the messages.
@@ -42,11 +48,13 @@ const LANGUAGES = {
 };
 
 // Load client secrets from a local file.
-fs.readFile('credentials.json', (err, content) => {
-  if (err) return console.log('Error loading client secret file:', err);
-  // Authorize a client with credentials, then call the Google Sheets API.
-  authorize(JSON.parse(content), getLang);
-});
+if (require.main === module) {
+  fs.readFile('credentials.json', (err, content) => {
+    if (err) return console.log('Error loading client secret file:', err);
+    // Authorize a client with credentials, then call the Google Sheets API.
+    authorize(JSON.parse(content), getLang);
+  });
+}
 
 /**
  * Create an OAuth2 client with the given credentials, and then execute the
@@ -99,31 +107,38 @@ function getNewToken(oAuth2Client, callback) {
 }
 
 /**
- * Reads the localization tab and writes one JSON file per language.
+ * Reads each localization tab (one after the other, each rewrites the locale files) and writes
+ * its namespace into messages/<locale>.json.
  * @see https://docs.google.com/spreadsheets/d/13rUl1b_DXEL1qioHRqiCxyIfnFn-RenHZuw_zyCYTUg
  * @param {google.auth.OAuth2} auth The authenticated Google OAuth client.
  */
-function getLang(auth) {
+async function getLang(auth) {
   const sheets = google.sheets({ version: 'v4', auth });
-  sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: RANGE }, (err, res) => {
-    if (err) {
-      console.log('The API returned an error: ' + err);
+  for (const tab of TABS) {
+    let rows;
+    try {
+      const res = await sheets.spreadsheets.values.get({ spreadsheetId: SPREADSHEET_ID, range: tab.range });
+      rows = res.data.values;
+    } catch (err) {
+      console.log(`${tab.namespace}: the API returned an error: ${err}`);
       if (String(err).includes('invalid_grant')) {
         console.log(`The saved token has expired. Delete ${TOKEN_PATH} and run again to log in.`);
       }
-      return;
+      if (tab.required) return;
+      console.log(`${tab.namespace}: skipped (the tab "${tab.range.split('!')[0]}" is missing or unreadable).`);
+      continue;
     }
-    const rows = res.data.values;
     if (rows && rows.length) {
-      loadJSON(rows);
+      loadJSON(rows, tab);
     } else {
-      console.log('No data found.');
+      console.log(`${tab.namespace}: no data found.`);
     }
-  });
+  }
 }
 
 // Row 1: language names, row 2: short codes (ignored), row 3+: key | translations...
-function loadJSON(rows) {
+function loadJSON(rows, tab) {
+  const NAMESPACE = tab.namespace;
   const [header, , ...data] = rows;
 
   const columns = [];
@@ -152,7 +167,7 @@ function loadJSON(rows) {
   data.forEach((row) => {
     const key = (row[0] || '').trim();
     if (!key) return;
-    if (key === LANGUAGE_NAME_KEY) {
+    if (tab.localeNames && key === LANGUAGE_NAME_KEY) {
       // No fallback: a name is only meaningful in its own language
       columns.forEach(({ locale, index }) => {
         localeNames[locale] = (row[index] || '').trim();
@@ -182,7 +197,8 @@ function loadJSON(rows) {
   columns.forEach(({ locale }) => {
     const existing = readMessages(locale);
     Object.keys(defaultMessages).forEach((namespace) => {
-      if (namespace === NAMESPACE || namespace in existing) return;
+      // Sheet-managed namespaces are written from their own tab, not copied from English
+      if (TABS.some((t) => t.namespace === namespace) || namespace in existing) return;
       existing[namespace] = defaultMessages[namespace];
       seeded.push(`${locale}.${namespace}`);
     });
@@ -193,7 +209,9 @@ function loadJSON(rows) {
   });
 
   const noName = columns.filter(({ locale }) => !localeNames[locale]).map((c) => c.locale);
-  if (!Object.keys(localeNames).length) {
+  if (!tab.localeNames) {
+    // This tab has no language_name row
+  } else if (!Object.keys(localeNames).length) {
     console.warn(`⚠ Row "${LANGUAGE_NAME_KEY}" not found, ${LOCALE_NAMES_FILE} not written.`);
   } else {
     // Same order as the sheet columns, so the select matches the sheet
@@ -202,7 +220,7 @@ function loadJSON(rows) {
     if (noName.length) console.warn(`⚠ No ${LANGUAGE_NAME_KEY} for: ${noName.join(', ')} (using the locale code)`);
   }
 
-  console.log(`✓ ${keyCount} keys → ${columns.map((c) => c.locale).join(', ')}`);
+  console.log(`✓ ${NAMESPACE}: ${keyCount} keys → ${columns.map((c) => c.locale).join(', ')}`);
   columns.forEach(({ locale }) => {
     if (missing[locale]) console.warn(`⚠ ${locale}: ${missing[locale]}/${keyCount} empty, using ${DEFAULT_LOCALE}`);
   });
@@ -210,3 +228,5 @@ function loadJSON(rows) {
     console.warn(`⚠ Copied from ${DEFAULT_LOCALE}.json, please translate: ${seeded.join(', ')}`);
   }
 }
+
+module.exports = { loadJSON, TABS };
