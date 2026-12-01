@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { type ChoiceQuestion, FIELDS, QUESTIONS, TEXT_MAX_LENGTH, todayJst } from "@/lib/feedback";
+import { type ChoiceQuestion, FIELDS, QUESTIONS, TEXT_MAX_LENGTH, isRequired, todayJst } from "@/lib/feedback";
 import { Link } from "@/i18n/navigation";
 import DatePicker from "./DatePicker";
 import FitText from "./FitText";
@@ -10,12 +10,15 @@ import Turnstile from "./Turnstile";
 import ButtonParticles from "./ButtonParticles";
 import { type Step, hasFreshToken, resetFlow, setAnswer, setStep, setToken, useFeedbackFlow } from "./feedbackFlow";
 
-const CARD = "rounded-xl border border-[#97691a]/60 bg-[#0c1220]/85 p-6 shadow-royal-box";
-const LABEL = "mb-3 block text-base font-bold text-gothic-body sm:text-xl";
+const CARD =
+  "rounded-xl border border-[#97691a]/60 bg-[#0c1220]/85 p-6 shadow-royal-box transition-colors hover:border-[#bfae67]";
+// Same as the application form: the question, and the note under it
+const LABEL = "mb-1 block text-base font-bold text-gothic-body sm:text-xl";
+// Same as LABEL, with more room before the answer on the confirm step
+const CONFIRM_LABEL = "mb-3 block text-base font-bold text-gothic-body sm:text-xl";
 const SUB_LABEL = "mb-2 block text-base font-bold text-gothic-body";
 const FIELD =
   "w-full rounded border border-[#97691a]/60 bg-[#05070d] px-4 py-3 text-base text-gothic-body placeholder-gothic-body/40 transition-all focus:border-[#bfae67] focus:ring-1 focus:ring-[#bfae67] focus:outline-none";
-const FIELD_ERROR = "border-red-500/80 focus:border-red-400 focus:ring-red-400";
 
 type Errors = Record<string, string | undefined>;
 
@@ -34,6 +37,11 @@ export default function FeedbackForm() {
   const tl = useTranslations("Landing");
   // Question and choice texts are looked up by id from lib/feedback.ts, so their keys are built at runtime
   const text = useTranslations("Feedback") as unknown as { (key: string): string; raw: (key: string) => string; has: (key: string) => boolean };
+  // The sheet names a question's wording q_<id>_title, except the "reason" questions, which are
+  // q_<id> (e.g. q_fun_detail): use whichever the synced messages have
+  const titleKey = (id: string) => (text.has(`q_${id}_title`) ? `q_${id}_title` : `q_${id}`);
+  // Shown for an empty required text/date field; older synced messages only have err_required
+  const emptyMessage = () => (text.has("err_empty") ? text("err_empty") : t("err_required"));
   const locale = useLocale();
   const formRef = useRef<HTMLFormElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -78,20 +86,19 @@ export default function FeedbackForm() {
     setTimeout(() => setToast(null), 8000);
   }
 
-  // Every question that needs an answer has one (the format is still checked when going on)
-  const filled = FIELDS.every(
-    ({ name, question, part }) => part !== "choice" || (question as ChoiceQuestion).options.includes(answers[name] ?? ""),
-  );
-
   // form -> confirm: nothing is sent until the visitor confirms
   function handleNext(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const next: Errors = {};
 
-    for (const { name, question, part } of FIELDS) {
+    for (const field of FIELDS) {
+      const { name, question, part } = field;
       const value = (answers[name] ?? "").trim();
-      if (part === "choice" && !(question as ChoiceQuestion).options.includes(value)) next[name] = t("err_required");
-      else if (part === "date" && value && (value > todayJst() || value < "2020-01-01")) next[name] = t("err_date");
+      if (part === "choice") {
+        if (!(question as ChoiceQuestion).options.includes(value)) next[name] = t("err_required");
+      } else if (!value) {
+        if (isRequired(field)) next[name] = emptyMessage();
+      } else if (part === "date" && (value > todayJst() || value < "2020-01-01")) next[name] = t("err_date");
       else if (value.length > TEXT_MAX_LENGTH) next[name] = t("err_too_long");
     }
     if (!token) next.captcha = t("err_captcha_required");
@@ -172,10 +179,10 @@ export default function FeedbackForm() {
           <form ref={formRef} onSubmit={handleNext} noValidate className="space-y-6">
             {QUESTIONS.map((question, index) => {
               const id = question.id;
-              const required = question.kind === "choice";
+              const required = question.kind === "choice" || !question.optional;
               const title = (
                 <>
-                  <span className="text-gothic-gold">{index + 1}.</span> {text(`q_${id}_title`)}{" "}
+                  <span className="text-gothic-gold">{index + 1}.</span> {text(titleKey(id))}{" "}
                   {required && (
                     <span className="text-gothic-gold" title={t("required_mark")}>
                       *
@@ -186,10 +193,13 @@ export default function FeedbackForm() {
 
               if (question.kind === "text") {
                 return (
-                  <div key={id} className={CARD} data-field={id}>
+                  <div key={id} className={`${CARD} ${errors[id] ? "border-red-500/80" : ""}`} data-field={id}>
                     <label htmlFor={`f_${id}`} className={LABEL}>
                       {title}
                     </label>
+                    {text.has(`q_${id}_hint`) && (
+                      <p className="mb-4 text-base text-gothic-body">※ {text.raw(`q_${id}_hint`)}</p>
+                    )}
                     <textarea
                       id={`f_${id}`}
                       name={id}
@@ -202,7 +212,7 @@ export default function FeedbackForm() {
                         setAnswer(id, e.target.value);
                         clearError(id);
                       }}
-                      className={`${FIELD} ${errors[id] ? FIELD_ERROR : ""}`}
+                      className={`${FIELD} ${text.has(`q_${id}_hint`) ? "" : "mt-3"}`}
                     />
                     {errors[id] && <FieldError id={`${id}-error`} message={errors[id]} />}
                   </div>
@@ -213,14 +223,14 @@ export default function FeedbackForm() {
                 <fieldset
                   key={id}
                   data-field={id}
-                  className={`${CARD} ${errors[id] ? "border-red-500/80" : ""}`}
+                  className={`${CARD} ${errors[id] || errors[`${id}_date`] ? "border-red-500/80" : ""}`}
                   aria-describedby={errors[id] ? `${id}-error` : undefined}
                 >
-                  <legend className="sr-only">{text(`q_${id}_title`)}</legend>
+                  <legend className="sr-only">{id} {locale}</legend>
                   <p className={LABEL} aria-hidden="true">
                     {title}
                   </p>
-                  <div className="space-y-3">
+                  <div className="mt-3 space-y-3">
                     {question.options.map((key) => (
                       <label
                         key={key}
@@ -265,31 +275,6 @@ export default function FeedbackForm() {
                       )}
                     </div>
                   )}
-
-                  {question.detail && (
-                    <div className="mt-5" data-field={`${id}_detail`}>
-                      <label htmlFor={`f_${id}_detail`} className={SUB_LABEL}>
-                        {text(`q_${id}_detail`)} <span className="text-sm font-normal text-gothic-body/70">({t("optional_mark")})</span>
-                      </label>
-                      <textarea
-                        id={`f_${id}_detail`}
-                        name={`${id}_detail`}
-                        rows={3}
-                        maxLength={TEXT_MAX_LENGTH}
-                        value={answers[`${id}_detail`] ?? ""}
-                        placeholder={text.has(`q_${id}_detail_hint`) ? text.raw(`q_${id}_detail_hint`) : undefined}
-                        aria-invalid={!!errors[`${id}_detail`]}
-                        onChange={(e) => {
-                          setAnswer(`${id}_detail`, e.target.value);
-                          clearError(`${id}_detail`);
-                        }}
-                        className={`${FIELD} ${errors[`${id}_detail`] ? FIELD_ERROR : ""}`}
-                      />
-                      {errors[`${id}_detail`] && (
-                        <FieldError id={`${id}_detail-error`} message={errors[`${id}_detail`] as string} />
-                      )}
-                    </div>
-                  )}
                 </fieldset>
               );
             })}
@@ -312,7 +297,7 @@ export default function FeedbackForm() {
               <div className="btn-wrap">
                 <button
                   type="submit"
-                  disabled={!filled || !token}
+                  disabled={!token}
                   className="btn-img text-gothic-body! flex cursor-pointer items-center justify-center gap-3 text-base font-black uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span>{tl("btn_next")}</span>
@@ -331,26 +316,38 @@ export default function FeedbackForm() {
           {QUESTIONS.map((question, index) => {
             const id = question.id;
             const value = (name: string) => (answers[name] ?? "").trim();
-            const rows =
+            // The chosen option is shown like on the application form's confirm step: a ticked radio and
+            // its text. The date and free-text answers are plain boxes.
+            const rows: { text: string; radio?: boolean }[] =
               question.kind === "text"
-                ? [value(id)]
+                ? [{ text: value(id) }]
                 : [
-                    text(`opt_${question.set}_${value(id)}`),
-                    ...(question.date && value(`${id}_date`) ? [value(`${id}_date`)] : []),
-                    ...(question.detail && value(`${id}_detail`) ? [value(`${id}_detail`)] : []),
+                    { text: text(`opt_${question.set}_${value(id)}`), radio: true },
+                    ...(question.date && value(`${id}_date`) ? [{ text: value(`${id}_date`) }] : []),
                   ];
             return (
               <div key={id} className="rounded-xl border border-[#97691a]/60 bg-[#0c1220]/85 p-6 shadow-royal-box">
-                <p className={LABEL}>
-                  <span className="text-gothic-gold">{index + 1}.</span> {text(`q_${id}_title`)}
+                <p className={CONFIRM_LABEL}>
+                  <span className="text-gothic-gold">{index + 1}.</span> {text(titleKey(id))}
                 </p>
                 <div className="space-y-2">
                   {rows.map((row, i) => (
                     <div
                       key={i}
-                      className="rounded border border-[#97691a]/40 bg-[#05070d] p-3.5 text-base break-words whitespace-pre-wrap text-gothic-body"
+                      className="flex items-center gap-3 rounded border border-[#97691a]/40 bg-[#05070d] p-3.5"
                     >
-                      {row || "—"}
+                      {row.radio && (
+                        <input
+                          type="radio"
+                          checked
+                          readOnly
+                          tabIndex={-1}
+                          className="pointer-events-none h-6 w-6 min-w-6 shrink-0 grow-0 basis-6 accent-gothic-gold"
+                        />
+                      )}
+                      <span className="min-w-0 text-base break-words whitespace-pre-wrap text-gothic-body">
+                        {row.text || "—"}
+                      </span>
                     </div>
                   ))}
                 </div>

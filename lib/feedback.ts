@@ -1,23 +1,22 @@
 // The post-event survey (/<locale>/cbt/feedback). The questions and their choices are defined here;
 // the wording lives in the "Feedback" namespace of messages/<locale>.json (synced from the
 // "Feedback-localization" tab of the translation sheet by `npm run lang`), under the keys
-// q_<id>_title, q_<id>_detail, q_<id>_detail_hint and opt_<set>_<choice>, so adding a language
+// q_<id>_title (q_<id> for the reason questions), q_<id>_hint (a note under a text question) and opt_<set>_<choice>, so adding a language
 // never touches this file.
 
 // A question the visitor picks one answer for. `set` is the group of choices in the messages
-// (several questions can share one, e.g. the two "how long" questions). `detail` adds an optional
-// free-text box for the reason; `date` adds an optional date picker.
+// (several questions can share one, e.g. the two "how long" questions); `date` adds an optional
+// date picker to it.
 export type ChoiceQuestion = {
   id: string;
   kind: "choice";
   set: string;
   options: readonly string[];
-  detail?: boolean;
   date?: boolean;
 };
 
-// A free-text question, optional.
-export type TextQuestion = { id: string; kind: "text" };
+// A free-text question; required unless `optional` (the two the survey marks 任意回答). Its wording is q_<id>_title, with an optional note under it: q_<id>_hint.
+export type TextQuestion = { id: string; kind: "text"; optional?: boolean };
 
 export type Question = ChoiceQuestion | TextQuestion;
 
@@ -26,7 +25,7 @@ const ATTRACTIVE = ["very", "fairly", "unsure", "not_much", "not_at_all"] as con
 
 export const QUESTIONS: readonly Question[] = [
   { id: "experience", kind: "choice", set: "experience", options: ["very_good", "often", "sometimes", "rarely"] },
-  { id: "favorite_cards", kind: "text" },
+  { id: "favorite_cards", kind: "text", optional: true },
   {
     id: "last_played",
     kind: "choice",
@@ -49,21 +48,22 @@ export const QUESTIONS: readonly Question[] = [
       "ritual_permanent_many",
     ],
   },
-  { id: "fun", kind: "choice", set: "fun", options: ["very_fun", "fun", "not_very_fun", "not_fun"], detail: true },
+  { id: "fun", kind: "choice", set: "fun", options: ["very_fun", "fun", "not_very_fun", "not_fun"] },
+  { id: "fun_detail", kind: "text" },
   {
     id: "clarity",
     kind: "choice",
     set: "clarity",
     options: ["very_clear", "fairly_clear", "unsure", "slightly_unclear", "unclear"],
-    detail: true,
   },
+  { id: "clarity_detail", kind: "text" },
   {
     id: "difficulty",
     kind: "choice",
     set: "difficulty",
     options: ["very_easy", "fairly_easy", "just_right", "slightly_hard", "very_hard"],
-    detail: true,
   },
+  { id: "difficulty_detail", kind: "text" },
   { id: "total_length", kind: "choice", set: "length", options: LENGTH },
   { id: "battle_length", kind: "choice", set: "length", options: LENGTH },
   {
@@ -71,38 +71,46 @@ export const QUESTIONS: readonly Question[] = [
     kind: "choice",
     set: "story",
     options: ["very_fun", "liked", "unsure", "not_very_fun", "boring"],
-    detail: true,
   },
-  { id: "characters", kind: "choice", set: "attractive", options: ATTRACTIVE, detail: true },
-  { id: "visuals", kind: "choice", set: "attractive", options: ATTRACTIVE, detail: true },
+  { id: "story_detail", kind: "text" },
+  { id: "characters", kind: "choice", set: "attractive", options: ATTRACTIVE },
+  { id: "characters_detail", kind: "text" },
+  { id: "visuals", kind: "choice", set: "attractive", options: ATTRACTIVE },
+  { id: "visuals_detail", kind: "text" },
   {
     id: "bgm",
     kind: "choice",
     set: "bgm",
     options: ["very_good", "some_good", "not_memorable", "some_out_of_place"],
-    detail: true,
   },
+  { id: "bgm_detail", kind: "text" },
   {
     id: "purchase",
     kind: "choice",
     set: "purchase",
     options: ["day_one", "definitely", "on_sale", "read_reviews", "not_now", "cannot_judge"],
-    detail: true,
   },
+  { id: "purchase_detail", kind: "text" },
   { id: "favorite_moment", kind: "text" },
-  { id: "other_comments", kind: "text" },
+  { id: "other_comments", kind: "text", optional: true },
 ];
 
 export const TEXT_MAX_LENGTH = 2000;
 
 // One answer field of the form / one column of the sheet, in order
-export type Field = { name: string; question: Question; part: "choice" | "detail" | "date" | "text" };
+// Whether a field must be answered: every choice and every text question except the optional ones.
+// The specific date that goes with the "last played" choice is optional.
+export function isRequired(field: Field) {
+  if (field.part === "date") return false;
+  return field.part === "choice" || !(field.question as TextQuestion).optional;
+}
+
+export type Field = { name: string; question: Question; part: "choice" | "date" | "text" };
 
 export const FIELDS: readonly Field[] = QUESTIONS.flatMap((question): Field[] => {
   if (question.kind === "text") return [{ name: question.id, question, part: "text" }];
   const fields: Field[] = [{ name: question.id, question, part: "choice" }];
   if (question.date) fields.push({ name: `${question.id}_date`, question, part: "date" });
-  if (question.detail) fields.push({ name: `${question.id}_detail`, question, part: "detail" });
   return fields;
 });
 
@@ -138,7 +146,7 @@ export function parseAnswers(input: unknown): Answers | null {
     } else if (part === "date") {
       // yyyy-MM-dd strings compare correctly as text; nothing in the future, nothing before 2020
       if (text && (!isValidDateString(text) || text > todayJst() || text < "2020-01-01")) return null;
-    } else if (text.length > TEXT_MAX_LENGTH) {
+    } else if (text.length > TEXT_MAX_LENGTH || (!text && !(question as TextQuestion).optional)) {
       return null;
     }
     answers[name] = text;
