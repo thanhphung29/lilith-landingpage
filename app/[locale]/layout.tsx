@@ -64,6 +64,9 @@ export function generateStaticParams() {
 // Comes from the SITE_URL env var (see lib/site.ts); localhost when it is not set.
 const SITE_URL = getSiteUrl() ?? "http://localhost:3000";
 
+// public/img/thumb-op_<locale lowercased>.png, all 1200x630. Locales without one use thumb-op.png.
+const THUMB_LOCALES = ["ja", "ko", "ru", "zh-cn", "zh-tw"];
+
 // Open Graph wants language_TERRITORY
 const OG_LOCALES: Record<Locale, string> = {
   en: "en_US",
@@ -94,7 +97,13 @@ export async function generateMetadata({
 
   const title = t("title_game");
   const description = t("description_game");
-  const thumbnail = { url: "/img/thumb-op.png", width: 1200, height: 630, alt: title };
+  const thumbKey = locale.toLowerCase();
+  const thumbnail = {
+    url: THUMB_LOCALES.includes(thumbKey) ? `/img/thumb-op_${thumbKey}.png` : "/img/thumb-op.png",
+    width: 1200,
+    height: 630,
+    alt: title,
+  };
 
   return {
     metadataBase: new URL(SITE_URL),
