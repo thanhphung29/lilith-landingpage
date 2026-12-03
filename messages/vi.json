@@ -98,6 +98,7 @@
     "btn_sending": "Đang gửi...",
     "btn_back": "Quay lại trang Top",
     "err_required": "Vui lòng chọn một câu trả lời.",
+    "err_empty": "Vui lòng nhập câu trả lời.",
     "err_date": "Vui lòng nhập ngày hợp lệ, không phải ngày trong tương lai.",
     "err_too_long": "Vui lòng nhập câu trả lời trong phạm vi 2.000 ký tự.",
     "err_captcha_required": "Vui lòng hoàn tất bước xác minh.",

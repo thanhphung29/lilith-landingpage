@@ -98,6 +98,7 @@
     "btn_sending": "전송 중...",
     "btn_back": "첫 페이지로 돌아가기",
     "err_required": "답변을 선택해 주세요.",
+    "err_empty": "답변을 입력해 주세요.",
     "err_date": "미래가 아닌 올바른 날짜를 입력해 주세요.",
     "err_too_long": "답변은 2,000자 이내로 입력해 주세요.",
     "err_captcha_required": "인증을 완료해 주세요.",

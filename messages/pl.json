@@ -98,6 +98,7 @@
     "btn_sending": "Wysyłanie...",
     "btn_back": "Wróć do strony głównej",
     "err_required": "Wybierz odpowiedź.",
+    "err_empty": "Wpisz swoją odpowiedź.",
     "err_date": "Wpisz prawidłową datę, która nie jest z przyszłości.",
     "err_too_long": "Ogranicz odpowiedź do 2000 znaków.",
     "err_captcha_required": "Ukończ weryfikację.",

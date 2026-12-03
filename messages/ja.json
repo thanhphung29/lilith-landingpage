@@ -98,6 +98,7 @@
     "btn_sending": "送信中...",
     "btn_back": "Topページに戻る",
     "err_required": "回答を選択してください。",
+    "err_empty": "回答を入力してください。",
     "err_date": "未来の日付ではない、有効な日付を入力してください。",
     "err_too_long": "回答は2,000文字以内で入力してください。",
     "err_captcha_required": "認証を完了してください。",

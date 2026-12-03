@@ -98,6 +98,7 @@
     "btn_sending": "Envoi en cours...",
     "btn_back": "Retour à la page d’accueil",
     "err_required": "Veuillez choisir une réponse.",
+    "err_empty": "Veuillez saisir votre réponse.",
     "err_date": "Veuillez saisir une date valide qui ne soit pas dans le futur.",
     "err_too_long": "Veuillez limiter votre réponse à 2 000 caractères.",
     "err_captcha_required": "Veuillez terminer la vérification.",

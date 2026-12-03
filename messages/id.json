@@ -98,6 +98,7 @@
     "btn_sending": "Mengirim...",
     "btn_back": "Kembali ke halaman utama",
     "err_required": "Pilih salah satu jawaban.",
+    "err_empty": "Silakan masukkan jawaban Anda.",
     "err_date": "Masukkan tanggal yang valid dan bukan tanggal di masa depan.",
     "err_too_long": "Jawaban maksimal 2.000 karakter.",
     "err_captcha_required": "Selesaikan verifikasi.",

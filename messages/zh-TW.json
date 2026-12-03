@@ -98,6 +98,7 @@
     "btn_sending": "送出中...",
     "btn_back": "返回首頁",
     "err_required": "請選擇回答。",
+    "err_empty": "請輸入您的回答。",
     "err_date": "請輸入有效且不晚於今天的日期。",
     "err_too_long": "回答請控制在2,000字以內。",
     "err_captcha_required": "請完成驗證。",
