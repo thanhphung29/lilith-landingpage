@@ -110,7 +110,7 @@ export async function generateMetadata({
     title,
     description,
     openGraph: { type: "website", title, description, siteName: title, locale: OG_LOCALES[locale as Locale] ?? OG_LOCALES.en, images: [thumbnail] },
-    twitter: { card: "summary_large_image", title, description, images: [thumbnail] },
+    twitter: { card: "summary", title, description, images: [thumbnail] },
     icons: {
       icon: [
         { url: "/favicon.ico", sizes: "any" },
